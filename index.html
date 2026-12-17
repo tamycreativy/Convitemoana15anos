@@ -37,6 +37,26 @@ html,body{height:100%;background:#020a1c;overflow:hidden;overscroll-behavior:non
 #info.libera .bt:active{background:rgba(255,255,255,.18)}
 #manual{overflow:hidden}
 #volta{position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top));z-index:5;padding:8px 16px;border-radius:30px;border:1px solid #ffffff80;background:rgba(2,10,28,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff6d6;font:600 14px system-ui,sans-serif}
+#dlg{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(2,10,28,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#dlg.on{display:flex}
+#dx{position:absolute;right:14px;top:calc(14px + env(safe-area-inset-top));width:38px;height:38px;border-radius:50%;border:1px solid #ffffff80;background:rgba(255,255,255,.14);color:#fff6d6;font-size:22px;line-height:1;z-index:2}
+.cartao{position:relative;display:none;width:min(94cqw,calc(78cqh*.8003));aspect-ratio:1122/1402;container-type:inline-size;filter:drop-shadow(0 14px 34px rgba(0,0,0,.55));animation:pop .35s ease}
+@keyframes pop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+.cartao>img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.cartao *{position:absolute;text-align:center}
+.cartao img{position:absolute}
+.t1{left:14%;width:72%;top:28.5%;font-family:GV,cursive;font-size:8.2cqw;line-height:1.1;color:#5a3a1e}
+.t2{left:18%;width:64%;top:38.6%;font:italic 3.9cqw/1.25 Georgia,serif;color:#6b4a28}
+#nome{left:24%;top:47.4%;width:52.6%;height:10.7%;border:0;background:transparent;outline:0;font-family:GV,cursive;font-size:8.6cqw;color:#3b2a14;padding:0 3%}
+#nome::placeholder{color:#3b2a1480}
+#ok,#salvar,#comp{border:0;background:transparent;color:#ffe9b0;cursor:pointer;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+#ok{left:21.8%;top:64.5%;width:56.6%;height:8.9%;font-family:GV,cursive;font-size:9cqw}
+#ok:active,#salvar:active,#comp:active{background:rgba(255,255,255,.14);border-radius:30px}
+#nm{left:18%;width:64%;top:21.8%;height:9%;font-family:GV,cursive;font-size:8.6cqw;color:#5a3a1e;line-height:1.2;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap}
+#qrc{left:31.4%;top:34.4%;width:37.5%;aspect-ratio:1;background:#fff;image-rendering:pixelated}
+#salvar{left:20.5%;top:71.5%;width:25.5%;height:6.9%;font:600 4.2cqw system-ui,sans-serif}
+#comp{left:52.5%;top:71.5%;width:28.5%;height:6.9%;font:600 3.8cqw system-ui,sans-serif}
+.err{animation:tr .35s}@keyframes tr{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 #modal{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,10,28,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);z-index:9}
 #modal.on{display:flex}
 #modal .cx{width:min(82%,360px);padding:26px 22px;border-radius:20px;text-align:center;color:#fff6d6;font-family:GV,cursive;font-size:30px;line-height:1.25;
@@ -65,9 +85,19 @@ html,body{height:100%;background:#020a1c;overflow:hidden;overscroll-behavior:non
  </div></div>
  <div id="manual" class="tela"><div class="palco"><img class="bg" src="manual.jpg" alt=""></div>
   <button id="volta" aria-label="Voltar">&#8592; Voltar</button></div>
+ <div id="dlg"><button id="dx" type="button" aria-label="Fechar">&times;</button>
+  <div class="cartao" id="f1"><img src="conf.webp" alt="">
+   <div class="t1">Confirme sua presença</div><div class="t2">Digite seu nome para gerar o seu QR Code de entrada</div>
+   <input id="nome" type="text" maxlength="30" autocomplete="name" placeholder="Seu nome">
+   <button id="ok" type="button">Confirmar</button></div>
+  <div class="cartao" id="f2"><img src="qrcard.webp" alt="">
+   <div id="nm"></div><canvas id="qrc" width="600" height="600"></canvas>
+   <button id="salvar" type="button">Salvar</button><button id="comp" type="button">Compartilhar</button></div>
+ </div>
  <div id="modal"><div class="cx"><span id="mt"></span><p id="mp"></p><button id="mx">Fechar</button></div></div>
 </div>
 <audio id="aud" src="musica.mp3" loop preload="auto" playsinline></audio>
+<script src="qr.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const WHATSAPP='';            // número com DDI+DDD, ex.: 5588999999999
@@ -129,8 +159,35 @@ function modal(t,p){$('#mt').textContent=t;$('#mp').textContent=p;$('#modal').cl
 $('#mx').onclick=()=>$('#modal').classList.remove('on');
 document.querySelectorAll('.bt').forEach(b=>b.onclick=()=>{
  const k=b.dataset.k;
- if(k==='rsvp'){ if(WHATSAPP) location.href='https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent('Olá! Confirmo minha presença nos 15 anos da Larissa 💙'); else modal('Confirmar presença','Em breve.') }
+ if(k==='rsvp'){ abreConf() }
  else if(k==='local'){ if(LOCAL) location.href=LOCAL; else modal('Local da festa','Em breve.') }
  else tela('manual');
 });
+
+// ---- confirmação de presença + QR Code (demonstração) ----
+qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];
+const dlg=$('#dlg'),f1=$('#f1'),f2=$('#f2');let ultimo='';
+function mostraCartao(a){f1.style.display=a===1?'block':'none';f2.style.display=a===2?'block':'none'}
+function abreConf(){$('#nome').value='';mostraCartao(1);dlg.classList.add('on')}
+function fechaConf(){dlg.classList.remove('on')}
+$('#dx').onclick=fechaConf;dlg.addEventListener('pointerdown',e=>{if(e.target===dlg)fechaConf()});
+function desenhaQR(cv,texto){const q=qrcode(0,'M');q.addData(texto);q.make();const n=q.getModuleCount(),c=cv.getContext('2d'),S=cv.width,m=Math.floor(S/(n+4)),off=Math.floor((S-m*n)/2);
+ c.fillStyle='#fff';c.fillRect(0,0,S,S);c.fillStyle='#0a1a2f';for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))c.fillRect(off+k*m,off+r*m,m,m)}
+function confirma(){const nome=$('#nome').value.trim();if(nome.length<2){f1.classList.remove('err');void f1.offsetWidth;f1.classList.add('err');$('#nome').focus();return}
+ const cod=Math.random().toString(36).slice(2,10).toUpperCase();ultimo=nome;
+ desenhaQR($('#qrc'),'CREATIVY|LARISSA15|'+nome+'|'+cod);$('#nm').textContent=nome;mostraCartao(2)}
+$('#ok').onclick=confirma;$('#nome').addEventListener('keydown',e=>{if(e.key==='Enter')confirma()});
+function carrega(src){return new Promise((ok,er)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=er;i.src=src})}
+async function imagemQR(){await (document.fonts&&document.fonts.load('60px GV'));const W=1122,H=1402,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+ c.drawImage(await carrega('qrcard.webp'),0,0,W,H);
+ c.drawImage($('#qrc'),352,482,421,421);
+ c.fillStyle='#5a3a1e';c.textAlign='center';c.textBaseline='middle';let fs=96;c.font=fs+'px GV';while(c.measureText(ultimo).width>690&&fs>40){fs-=4;c.font=fs+'px GV'}c.fillText(ultimo,561,345);
+ c.fillStyle='#ffe9b0';c.font='46px GV';c.fillText('24 de fevereiro',374,1051);c.fillText('às 19 horas',747,1051);
+ return new Promise(r=>cv.toBlob(b=>r(b),'image/png'))}
+function baixa(b){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='QR-Larissa-15-anos.png';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+async function compartilha(forca){const b=await imagemQR(),f=new File([b],'QR-Larissa-15-anos.png',{type:'image/png'});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Meu QR Code - 15 anos da Larissa'});return}catch(e){if(e&&e.name==='AbortError')return}}
+ baixa(b)}
+$('#salvar').onclick=()=>{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);ios?compartilha():imagemQR().then(baixa)};
+$('#comp').onclick=()=>compartilha();
 </script></body></html>
