@@ -37,6 +37,10 @@ html,body{height:100%;background:#020a1c;overflow:hidden;overscroll-behavior:non
 #info.libera .bt:active{background:rgba(255,255,255,.18)}
 #manual{overflow:hidden}
 #volta{position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top));z-index:5;padding:8px 16px;border-radius:30px;border:1px solid #ffffff80;background:rgba(2,10,28,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff6d6;font:600 14px system-ui,sans-serif}
+#som{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:8;width:34px;height:34px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:rgba(255,246,214,.9);opacity:.9;cursor:pointer;animation:sompulso 2.6s ease-in-out infinite}
+#som.on{animation:none;opacity:.75}
+#som .on1{display:none}#som.on .on1{display:inline}#som.on .of1{display:none}
+@keyframes sompulso{0%,100%{box-shadow:0 0 0 0 rgba(255,246,214,0)}50%{box-shadow:0 0 0 6px rgba(255,246,214,.16)}}
 #dlg{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(2,10,28,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #dlg.on{display:flex}
 #dx{position:absolute;right:14px;top:calc(14px + env(safe-area-inset-top));width:38px;height:38px;border-radius:50%;border:1px solid #ffffff80;background:rgba(255,255,255,.14);color:#fff6d6;font-size:22px;line-height:1;z-index:2}
@@ -85,6 +89,7 @@ html,body{height:100%;background:#020a1c;overflow:hidden;overscroll-behavior:non
  </div></div>
  <div id="manual" class="tela"><div class="palco"><img class="bg" src="manual.jpg" alt=""></div>
   <button id="volta" aria-label="Voltar">&#8592; Voltar</button></div>
+ <button id="som" type="button" aria-label="Ativar som"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on1" d="M15.5 9a4 4 0 0 1 0 6M17.8 6.8a7.2 7.2 0 0 1 0 10.4"/><path class="of1" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
  <div id="dlg"><button id="dx" type="button" aria-label="Fechar">&times;</button>
   <div class="cartao" id="f1"><img src="conf.webp" alt="">
    <div class="t1">Confirme sua presença</div><div class="t2">Digite seu nome para gerar o seu QR Code de entrada</div>
@@ -96,13 +101,12 @@ html,body{height:100%;background:#020a1c;overflow:hidden;overscroll-behavior:non
  </div>
  <div id="modal"><div class="cx"><span id="mt"></span><p id="mp"></p><button id="mx">Fechar</button></div></div>
 </div>
-<audio id="aud" src="musica.mp3" loop preload="auto" playsinline></audio>
 <script src="qr.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const WHATSAPP='';            // número com DDI+DDD, ex.: 5588999999999
 const LOCAL='';               // link do Google Maps
-const pgs=[...document.querySelectorAll('.pg')],vc=$('#vc'),va=$('#va'),aud=$('#aud');
+const pgs=[...document.querySelectorAll('.pg')],vc=$('#vc'),va=$('#va');
 pgs.forEach(p=>{p.style.left=p.dataset.x+'%';p.style.top=p.dataset.y+'%'});
 let i=0;
 function tela(id){document.querySelectorAll('.tela').forEach(t=>t.classList.toggle('on',t.id===id))}
@@ -110,11 +114,23 @@ function alvo(){pgs.forEach((p,k)=>p.classList.toggle('alvo',k===i&&!p.classList
 alvo();
 vc.play().catch(()=>{});
 // música da capa: tenta tocar já; se o navegador bloquear, começa no primeiro toque
-let liberado=false,naCapa=true;
-function musicaCapa(){if(!naCapa)return;if(liberado){vc.muted=false;vc.play().catch(()=>{})}aud.volume=.2;aud.play().catch(()=>{})}
-function destrava(){if(liberado)return;liberado=true;musicaCapa()}
-musicaCapa();
-['pointerdown','touchstart','click','keydown'].forEach(e=>document.addEventListener(e,destrava,{once:true,passive:true}));
+let AC=null;function ctx(){if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();return AC}
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+let somOn=false,liberado=false,naCapa=true;
+// música: toca inteira (do começo ao fim) e repete sem pausa, sem reiniciar o vídeo
+const aud={buf:null,src:null,g:null,vol:.2,paused:true,
+ load(){fetch('musica.wav').then(r=>r.arrayBuffer()).then(a=>ctx().decodeAudioData(a)).then(b=>{this.buf=b;if(!this.paused&&!this.src)this.play()}).catch(()=>{})},
+ set volume(v){this.vol=v;this.ajusta()},get volume(){return this.vol},
+ ajusta(){if(this.g)this.g.gain.value=somOn?this.vol:0},
+ play(){this.paused=false;if(!this.buf||this.src)return;const c=ctx(),s=c.createBufferSource(),g=c.createGain();s.buffer=this.buf;s.loop=true;g.gain.value=somOn?this.vol:0;s.connect(g);g.connect(c.destination);s.start(0);this.src=s;this.g=g},
+ pause(){this.paused=true;if(this.src){try{this.src.stop()}catch(e){}this.src=null;this.g=null}},
+ restart(){this.pause();this.play()}};
+aud.load();
+function aplica(){vc.muted=!somOn;va.muted=!somOn;aud.ajusta();const b=$('#som');b.classList.toggle('on',somOn);b.setAttribute('aria-label',somOn?'Desativar som':'Ativar som')}
+function ligaSom(){liberado=true;somOn=true;const c=ctx();if(c.resume)c.resume();aplica();if(naCapa){aud.volume=.2;aud.play();vc.play().catch(()=>{})}}
+function destrava(e){if(liberado)return;if(e&&e.target&&e.target.closest&&e.target.closest('#som'))return;ligaSom()}
+$('#som').addEventListener('click',e=>{e.stopPropagation();if(!liberado){ligaSom();return}somOn=!somOn;aplica();if(somOn)ctx().resume()});
+['pointerdown','touchstart','click','keydown'].forEach(e=>document.addEventListener(e,destrava,{passive:true}));
 let ac=null;const BASE=[520,590,660,740,830];
 function gota(t,fr,vol,dur){const o=ac.createOscillator(),g=ac.createGain();o.type='sine';
  o.frequency.setValueAtTime(fr,t);o.frequency.exponentialRampToValueAtTime(fr*2.3,t+.07);
@@ -125,7 +141,7 @@ function respingo(t,vol){const n=ac.sampleRate*.25,buf=ac.createBuffer(1,n,ac.sa
  const s=ac.createBufferSource();s.buffer=buf;const f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=3200;f.Q.value=.9;
  const g=ac.createGain();g.gain.value=vol;s.connect(f);f.connect(g);g.connect(ac.destination);s.start(t)}
 function sino(k){try{
- ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+ if(!somOn)return;ac=ctx();if(ac.state==='suspended')ac.resume();
  const t=ac.currentTime;
  gota(t,BASE[k]||830,.28,.22);gota(t+.11,(BASE[k]||830)*1.5,.12,.18);respingo(t,.05);
  if(k===4){[0,.1,.2,.32].forEach((o,j)=>gota(t+.25+o,BASE[0]*(1+.25*j),.14,.35));respingo(t+.3,.07)}
@@ -139,22 +155,21 @@ $('#pular').addEventListener('click',e=>{e.stopPropagation();naCapa=false;mostro
 function fim(){
  naCapa=false;aud.pause();
  $('#titulo').style.opacity=0;
- va.currentTime=0;va.muted=false;
+ va.currentTime=0;va.muted=!somOn;
  const go=()=>{tela('abre');vc.pause()};
  va.addEventListener('playing',go,{once:true});
  va.play().catch(()=>{va.muted=true;va.play()});
 }
 let mostrou=false;const MOLDURA=77.6;
 function mostra(){if(mostrou)return;mostrou=true;va.volume=0;
- $('#info').classList.add('on','pronto','libera');aud.currentTime=0;aud.volume=1;aud.play().catch(()=>{})}
+ $('#info').classList.add('on','pronto','libera');aud.volume=1;aud.restart()}
 function vigia(){if(mostrou)return;if(va.currentTime>=MOLDURA)mostra();else requestAnimationFrame(vigia)}
 va.addEventListener('playing',()=>requestAnimationFrame(vigia));
 va.addEventListener('ended',mostra);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){aud.pause();va.pause();vc.pause()}else{
- if($('#capa').classList.contains('on')){vc.play().catch(()=>{});if(liberado)musicaCapa()}
- else if($('#abre').classList.contains('on')&&!va.ended)va.play().catch(()=>{});
- else if($('#info').classList.contains('libera'))aud.play().catch(()=>{})}});
-$('#volta').onclick=()=>tela('info');
+document.addEventListener('visibilitychange',()=>{if(document.hidden){try{ctx().suspend()}catch(e){}va.pause();vc.pause()}else{
+ if(liberado&&somOn)try{ctx().resume()}catch(e){}
+ if($('#capa').classList.contains('on'))vc.play().catch(()=>{});
+ else if($('#abre').classList.contains('on')&&!va.ended)va.play().catch(()=>{})}});
 function modal(t,p){$('#mt').textContent=t;$('#mp').textContent=p;$('#modal').classList.add('on')}
 $('#mx').onclick=()=>$('#modal').classList.remove('on');
 document.querySelectorAll('.bt').forEach(b=>b.onclick=()=>{
