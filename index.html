@@ -43,7 +43,7 @@ html,body{height:100%;background:#020a1c;overflow:hidden;overscroll-behavior:non
 </style></head><body>
 <div id="stage">
  <div id="capa" class="tela on"><div class="palco">
-  <video id="vc" src="capa.mp4" poster="poster.jpg" muted loop playsinline webkit-playsinline preload="auto" autoplay></video>
+  <video id="vc" src="capa.mp4" poster="poster.jpg" muted loop playsinline webkit-playsinline preload="auto" autoplay disablepictureinpicture></video>
   <div id="titulo">Siga as pegadas<small>Toque nas pegadas para abrir o envelope</small></div>
   <div class="pg" data-x="70" data-y="92.5"></div>
   <div class="pg" data-x="47" data-y="82"></div>
@@ -74,9 +74,12 @@ function tela(id){document.querySelectorAll('.tela').forEach(t=>t.classList.togg
 function alvo(){pgs.forEach((p,k)=>p.classList.toggle('alvo',k===i&&!p.classList.contains('ok')))}
 alvo();
 vc.play().catch(()=>{});
-// destrava som no primeiro toque (regra dos navegadores) sem tocar nada ainda
-let liberado=false;
-function destrava(){if(liberado)return;liberado=true;aud.muted=true;aud.play().then(()=>{aud.pause();aud.currentTime=0;aud.muted=false}).catch(()=>{aud.muted=false})}
+// música da capa: tenta tocar já; se o navegador bloquear, começa no primeiro toque
+let liberado=false,naCapa=true;
+function musicaCapa(){if(!naCapa)return;aud.currentTime=aud.currentTime||0;aud.volume=1;aud.play().catch(()=>{})}
+function destrava(){if(liberado)return;liberado=true;musicaCapa()}
+musicaCapa();
+['pointerdown','touchstart','click','keydown'].forEach(e=>document.addEventListener(e,destrava,{once:true,passive:true}));
 let ac=null;const NOTAS=[1046.5,1174.7,1318.5,1568,1760];
 function sino(k){try{
  ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
@@ -91,6 +94,7 @@ pgs.forEach((p,k)=>{
  p.addEventListener('pointerdown',f);
 });
 function fim(){
+ naCapa=false;aud.pause();
  $('#titulo').style.opacity=0;
  va.currentTime=0;va.muted=false;
  const go=()=>{tela('abre');vc.pause()};
@@ -104,7 +108,7 @@ function vigia(){if(mostrou)return;if(va.currentTime>=MOLDURA)mostra();else requ
 va.addEventListener('playing',()=>requestAnimationFrame(vigia));
 va.addEventListener('ended',mostra);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){aud.pause();va.pause();vc.pause()}else{
- if($('#capa').classList.contains('on'))vc.play().catch(()=>{});
+ if($('#capa').classList.contains('on')){vc.play().catch(()=>{});if(liberado)musicaCapa()}
  else if($('#abre').classList.contains('on')&&!va.ended)va.play().catch(()=>{});
  else if($('#info').classList.contains('libera'))aud.play().catch(()=>{})}});
 $('#volta').onclick=()=>tela('info');
