@@ -76,7 +76,7 @@ alvo();
 vc.play().catch(()=>{});
 // música da capa: tenta tocar já; se o navegador bloquear, começa no primeiro toque
 let liberado=false,naCapa=true;
-function musicaCapa(){if(!naCapa)return;aud.currentTime=aud.currentTime||0;aud.volume=1;aud.play().catch(()=>{})}
+function musicaCapa(){if(!naCapa)return;vc.muted=false;vc.play().catch(()=>{});aud.volume=.2;aud.play().catch(()=>{})}
 function destrava(){if(liberado)return;liberado=true;musicaCapa()}
 musicaCapa();
 ['pointerdown','touchstart','click','keydown'].forEach(e=>document.addEventListener(e,destrava,{once:true,passive:true}));
